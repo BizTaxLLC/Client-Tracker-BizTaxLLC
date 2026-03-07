@@ -237,6 +237,34 @@
   .banner-delete { background:#fdecea; border:1.5px solid #e74c3c; color:#7b1a13; }
   .banner-save   { background:#e0f5ea; border:1.5px solid #27ae60; color:#145a30; }
   .banner-update { background:#ddeeff; border:1.5px solid #2980b9; color:#1a3a6e; }
+  /* PRIORITY BADGE */
+  .pri-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.4px; text-transform: uppercase; white-space: nowrap;
+  }
+  .pri-high   { background: #fde8e6; color: #9b1b10; border: 1px solid #f5a09a; }
+  .pri-medium { background: #fff3e0; color: #8a4500; border: 1px solid #f5c07a; }
+  .pri-low    { background: #e3eeff; color: #1a3a7a; border: 1px solid #92b4f0; }
+  .pri-none   { background: var(--cream); color: var(--muted); border: 1px solid var(--border); }
+
+  /* PRIORITY SELECTOR in modal */
+  .pri-selector { display: flex; gap: 10px; margin-top: 6px; }
+  .pri-opt {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 10px 8px; border-radius: 9px; border: 2px solid var(--border);
+    cursor: pointer; font-size: 13px; font-weight: 600; font-family:"DM Sans",sans-serif;
+    background: var(--white); transition: all 0.18s; user-select: none;
+  }
+  .pri-opt:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+  .pri-opt.sel-high   { background:#fde8e6; border-color:#e05030; color:#9b1b10; }
+  .pri-opt.sel-medium { background:#fff3e0; border-color:#e0952a; color:#8a4500; }
+  .pri-opt.sel-low    { background:#e3eeff; border-color:#4a7ad4; color:#1a3a7a; }
+  .pri-dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .dot-high   { background:#e05030; }
+  .dot-medium { background:#e0952a; }
+  .dot-low    { background:#4a7ad4; }
+
   /* ASSIGN CHECKBOXES */
   .assign-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
   .assign-chip { display:flex; align-items:center; gap:6px; padding:7px 14px; border-radius:8px;
@@ -332,7 +360,7 @@ try {
   </div>
   <div class="table-wrap">
     <table><thead><tr>
-      <th>Client</th><th>Assigned</th><th>Personal</th><th>Business</th><th>Bookkeeping</th><th>Payroll</th><th>Last Updated</th>
+      <th>Client</th><th>Priority</th><th>Assigned</th><th>Personal</th><th>Business</th><th>Bookkeeping</th><th>Payroll</th><th>Last Updated</th>
     </tr></thead>
     <tbody id="dashboardTable"></tbody></table>
   </div>
@@ -357,6 +385,12 @@ try {
       <option value="bookkeeping">Bookkeeping</option>
       <option value="payroll">Payroll</option>
     </select>
+    <select class="f-select" id="filterPriority" onchange="renderClients()">
+      <option value="">All Priorities</option>
+      <option value="high">🔴 High</option>
+      <option value="medium">🟠 Medium</option>
+      <option value="low">🔵 Low</option>
+    </select>
     <select class="f-select" id="filterStatus" onchange="renderClients()">
       <option value="">All Statuses</option>
       <option value="not-started">Not Started</option>
@@ -368,7 +402,7 @@ try {
   </div>
   <div class="table-wrap">
     <table><thead><tr>
-      <th>Client</th><th>Assigned</th><th>Personal</th><th>Business</th><th>Bookkeeping</th><th>Payroll</th><th>Last Updated</th><th>Actions</th>
+      <th>Client</th><th>Priority</th><th>Assigned</th><th>Personal</th><th>Business</th><th>Bookkeeping</th><th>Payroll</th><th>Last Updated</th><th>Actions</th>
     </tr></thead>
     <tbody id="clientsTable"></tbody></table>
   </div>
@@ -413,6 +447,21 @@ try {
         <div class="form-grid">
           <div class="form-group"><label>Client Name *</label><input type="text" id="f_name" placeholder="e.g. Rajesh Kumar"></div>
           <div class="form-group"><label>Tax Year</label><input type="text" id="f_year" value="2024-25"></div>
+          <div class="form-group full">
+            <label>Priority <span style="font-weight:400;color:var(--muted);text-transform:none;">(how urgent is this client?)</span></label>
+            <div class="pri-selector">
+              <button type="button" class="pri-opt" id="pri-high" onclick="setPriority('high')">
+                <span class="pri-dot dot-high"></span> 🔴 High
+              </button>
+              <button type="button" class="pri-opt" id="pri-medium" onclick="setPriority('medium')">
+                <span class="pri-dot dot-medium"></span> 🟠 Medium
+              </button>
+              <button type="button" class="pri-opt" id="pri-low" onclick="setPriority('low')">
+                <span class="pri-dot dot-low"></span> 🔵 Low
+              </button>
+            </div>
+            <input type="hidden" id="f_priority" value="">
+          </div>
           <div class="form-group full">
             <label>Assign To * <span style="font-weight:400;color:var(--muted);text-transform:none;">(select who can see this client)</span></label>
             <div class="assign-row">
@@ -824,6 +873,7 @@ function tRow(c, actions=false) {
   const assigned=c.assignedTo||['Sai','Teja','Adithya'];
   return `<tr onclick="openDetail('${c.id}')">
     <td><div class="cn">${c.name}</div><div class="ct">${c.year}</div></td>
+    <td>${priHTML(c.priority)}</td>
     <td>${assigned.map(n=>empTag(n)).join(' ')}</td>
     <td>${pill(c.personal?.status)}</td>
     <td>${pill(c.business?.status)}</td>
@@ -847,14 +897,16 @@ function renderClients() {
   const emp=document.getElementById('filterEmployee')?.value||'';
   const svc=document.getElementById('filterService')?.value||'';
   const st=document.getElementById('filterStatus')?.value||'';
+  const pri=document.getElementById('filterPriority')?.value||'';
   let list=clients.filter(c=>{
     // Search by name
     if(q&&!c.name.toLowerCase().includes(q)) return false;
     // Filter by assigned employee
     if(emp){
-      // Must be explicitly in assignedTo list
       if(!c.assignedTo||!c.assignedTo.includes(emp)) return false;
     }
+    // Filter by priority
+    if(pri&&(c.priority||'')!==pri) return false;
     // Filter by service
     if(svc&&c[svc]?.status==='na') return false;
     // Filter by status
@@ -862,6 +914,9 @@ function renderClients() {
     if(st&&!svc&&overallStatus(c)!==st) return false;
     return true;
   });
+  // Sort: High first, then Medium, then Low, then None
+  const priOrder={high:0,medium:1,low:2,'':3};
+  list.sort((a,b)=>(priOrder[a.priority||'']||3)-(priOrder[b.priority||'']||3));
 
   // Show count info when filtering
   const filterInfo = emp ? `<div style="padding:8px 16px;font-size:12px;color:var(--muted);background:var(--cream);border-bottom:1px solid var(--border);">
@@ -919,7 +974,8 @@ function openDetail(id) {
   detailClientId=id;
   document.getElementById('detailName').textContent=c.name;
   const asgn=(c.assignedTo||['Sai','Teja','Adithya']).join(', ');
-  document.getElementById('detailSub').textContent=`Tax Year ${c.year} · Assigned to ${asgn} · Last updated ${fmtDate(c.updated)}`;
+  const priLabel = c.priority==='high'?'🔴 High Priority':c.priority==='medium'?'🟠 Medium Priority':c.priority==='low'?'🔵 Low Priority':'';
+  document.getElementById('detailSub').textContent=`Tax Year ${c.year}${priLabel?' · '+priLabel:''} · Assigned to ${asgn} · Last updated ${fmtDate(c.updated)}`;
   
   const tabs=SERVICES.map((s,i)=>`<button class="detail-tab ${i===0?'active':''}" onclick="switchDetailTab('${s.key}',this)">${s.icon} ${s.label}</button>`).join('');
   const panels=SERVICES.map((s,i)=>{
@@ -979,6 +1035,24 @@ async function doDelete() {
 const SKEYS=['p','b','k','pr'];
 const SMAP={p:'personal',b:'business',k:'bookkeeping',pr:'payroll'};
 
+// ── PRIORITY ──
+function setPriority(level) {
+  document.getElementById('f_priority').value = level;
+  ['high','medium','low'].forEach(l => {
+    const btn = document.getElementById('pri-'+l);
+    if(!btn) return;
+    btn.classList.remove('sel-high','sel-medium','sel-low');
+  });
+  if(level) document.getElementById('pri-'+level)?.classList.add('sel-'+level);
+}
+
+function priHTML(p) {
+  if(p==='high')   return '<span class="pri-badge pri-high">🔴 High</span>';
+  if(p==='medium') return '<span class="pri-badge pri-medium">🟠 Medium</span>';
+  if(p==='low')    return '<span class="pri-badge pri-low">🔵 Low</span>';
+  return '<span class="pri-badge pri-none">— None</span>';
+}
+
 function toggleChip(name) {
   const cb = document.getElementById('assign-'+name);
   const chip = document.getElementById('chip-'+name);
@@ -1009,6 +1083,8 @@ function openAddClient() {
   document.getElementById('f_notes').value='';
   document.getElementById('assignError').style.display='none';
   setAssigned([]);
+  setPriority('');
+  document.getElementById('f_priority').value='';
   SKEYS.forEach(k=>{
     document.getElementById(`f_${k}_status`).value='not-started';
     document.getElementById(`f_${k}_docs`).value='Pending';
@@ -1026,6 +1102,8 @@ function openEditClient(id) {
   document.getElementById('f_notes').value=c.notes||'';
   document.getElementById('assignError').style.display='none';
   setAssigned(c.assignedTo||['Sai','Teja','Adithya']);
+  setPriority(c.priority||'');
+  document.getElementById('f_priority').value=c.priority||'';
   SKEYS.forEach(k=>{
     const svc=SMAP[k]; const d=c[svc]||{};
     document.getElementById(`f_${k}_status`).value=d.status||'not-started';
@@ -1049,6 +1127,7 @@ async function saveClient() {
     name, year:document.getElementById('f_year').value,
     notes:document.getElementById('f_notes').value,
     assignedTo: assigned,
+    priority: document.getElementById('f_priority').value || '',
     updated:new Date().toISOString().split('T')[0],
   };
   SKEYS.forEach(k=>{
@@ -1118,7 +1197,7 @@ function renderEmpClients(empName) {
     return `<div class="emp-client-card">
       <div class="ecc-header" onclick="toggleEmpCard('${c.id}')">
         <div>
-          <div class="ecc-name">${c.name}</div>
+          <div class="ecc-name" style="display:flex;align-items:center;gap:8px;">${c.name} ${c.priority?priHTML(c.priority):''}</div>
           <div class="ecc-meta">${c.year}${c.notes?' · '+c.notes:''}</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;">

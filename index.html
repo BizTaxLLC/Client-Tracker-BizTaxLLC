@@ -660,19 +660,10 @@ async function loadClients() {
           lsSave(clients);
           console.log('[BizTax] ✅ Loaded from Firebase:', clients.length, 'clients');
         } else {
-          // Firebase is empty — check if localStorage has data (migration case)
-          const local = lsLoad();
-          if (local && local.length > 0) {
-            clients = local;
-            await fbSave(clients); // push local data up to Firebase
-            console.log('[BizTax] 📤 Migrated localStorage data to Firebase:', clients.length);
-          } else {
-            // Brand new — seed samples
-            clients = getSample();
-            await fbSave(clients);
-            lsSave(clients);
-            console.log('[BizTax] 🌱 Seeded sample data to Firebase');
-          }
+          // Firebase is empty — start completely blank, no demo data
+          clients = [];
+          lsSave(clients);
+          console.log('[BizTax] 🆕 Fresh start — no clients yet');
         }
         fbSubscribe(); // start live listener after initial load
         showLoadingOverlay(false);
@@ -687,9 +678,9 @@ async function loadClients() {
     clients = local;
     console.log('[BizTax] 📦 Loaded from localStorage (offline):', clients.length);
   } else {
-    clients = getSample();
+    clients = [];
     lsSave(clients);
-    console.log('[BizTax] 🌱 Seeded sample data (offline)');
+    console.log('[BizTax] 🆕 Fresh start offline — no clients yet');
   }
   showLoadingOverlay(false);
 }
@@ -708,40 +699,7 @@ function showLoadingOverlay(show) {
   const el = document.getElementById('loadingOverlay');
   if (el) el.style.display = show ? 'flex' : 'none';
 }
-function getSample() {
-  return [
-    { id:'c1', name:'Ramesh Babu', year:'2024-25', notes:'Long-time client',
-      personal:{status:'in-progress',docs:'Partial',comment:'Waiting for Form 16'},
-      business:{status:'not-started',docs:'Pending',comment:''},
-      bookkeeping:{status:'completed',docs:'Complete',comment:'Monthly ledger done'},
-      payroll:{status:'in-progress',docs:'Partial',comment:'March payroll pending'},
-      updated:'2026-03-04' },
-    { id:'c2', name:'Lakshmi Enterprises', year:'2024-25', notes:'GST also pending',
-      personal:{status:'completed',docs:'Complete',comment:'Filed'},
-      business:{status:'under-review',docs:'Complete',comment:'Partner review'},
-      bookkeeping:{status:'in-progress',docs:'Partial',comment:'Q4 books open'},
-      payroll:{status:'not-started',docs:'Pending',comment:''},
-      updated:'2026-03-03' },
-    { id:'c3', name:'Priya Sharma', year:'2024-25', notes:'New client',
-      personal:{status:'completed',docs:'Complete',comment:'Refund ₹42k'},
-      business:{status:'na',docs:'N/A',comment:'Individual only'},
-      bookkeeping:{status:'na',docs:'N/A',comment:''},
-      payroll:{status:'na',docs:'N/A',comment:''},
-      updated:'2026-03-01' },
-    { id:'c4', name:'Krishna Motors Pvt Ltd', year:'2024-25', notes:'Audit required',
-      personal:{status:'not-started',docs:'Pending',comment:''},
-      business:{status:'in-progress',docs:'Partial',comment:'Audit docs pending'},
-      bookkeeping:{status:'under-review',docs:'Complete',comment:'Review in progress'},
-      payroll:{status:'completed',docs:'Complete',comment:'All employees processed'},
-      updated:'2026-03-05' },
-    { id:'c5', name:'Sunita Reddy', year:'2024-25', notes:'',
-      personal:{status:'under-review',docs:'Complete',comment:'Review Mar 8'},
-      business:{status:'in-progress',docs:'Partial',comment:'P&L pending'},
-      bookkeeping:{status:'not-started',docs:'Pending',comment:''},
-      payroll:{status:'not-started',docs:'Pending',comment:''},
-      updated:'2026-03-02' },
-  ];
-}
+// No sample data — app starts blank
 
 // ══════════════════════════════
 //  ROUTING
@@ -1164,6 +1122,17 @@ document.querySelectorAll('.modal-overlay').forEach(o=>{
   // Wait for Firebase module to initialize (it's a module script)
   await new Promise(r => setTimeout(r, 300));
   await loadClients();
+
+  // ── One-time cleanup: wipe demo sample clients from Firebase if they exist ──
+  const sampleIds = ['c1','c2','c3','c4','c5'];
+  const hasSamples = clients.some(c => sampleIds.includes(c.id));
+  if (hasSamples) {
+    console.log('[BizTax] 🧹 Removing demo sample clients from Firebase...');
+    clients = clients.filter(c => !sampleIds.includes(c.id));
+    await persist(); // save the cleaned list (empty) to Firebase
+    console.log('[BizTax] ✅ Demo clients cleared. Firebase is now clean.');
+  }
+
   detectRoute();
   window.addEventListener('hashchange',()=>detectRoute());
   // Update status dot

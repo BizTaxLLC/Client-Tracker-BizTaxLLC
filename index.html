@@ -237,6 +237,49 @@
   .banner-delete { background:#fdecea; border:1.5px solid #e74c3c; color:#7b1a13; }
   .banner-save   { background:#e0f5ea; border:1.5px solid #27ae60; color:#145a30; }
   .banner-update { background:#ddeeff; border:1.5px solid #2980b9; color:#1a3a6e; }
+  /* COLUMN SORT & FILTER POPUP */
+  .th-wrap { display:inline-flex; align-items:center; gap:5px; cursor:pointer; user-select:none; position:relative; }
+  .th-wrap:hover .th-icon { opacity:1; }
+  .th-icon { font-size:11px; opacity:0.4; transition:opacity 0.15s; }
+  .th-icon.active { opacity:1; color:var(--orange); }
+  .sort-indicator { font-size:10px; color:var(--orange); font-weight:900; }
+
+  .col-popup {
+    display:none; position:fixed; z-index:9999;
+    background:#fff; border-radius:12px; padding:16px;
+    box-shadow:0 8px 40px rgba(27,42,74,0.18); border:1px solid var(--border);
+    min-width:240px;
+  }
+  .col-popup.open { display:block; }
+  .col-popup-title { font-size:11px; text-transform:uppercase; letter-spacing:0.8px; color:var(--muted); font-weight:700; margin-bottom:10px; }
+  .col-sort-row { display:flex; flex-direction:column; gap:4px; margin-bottom:12px; }
+  .col-sort-btn {
+    display:flex; align-items:center; gap:9px; padding:9px 12px; border-radius:8px;
+    border:none; background:none; cursor:pointer; font-size:13px; font-weight:600;
+    font-family:"DM Sans",sans-serif; color:var(--ink); text-align:left; width:100%;
+    transition:background 0.15s;
+  }
+  .col-sort-btn:hover { background:var(--cream); }
+  .col-sort-btn.active { background:#fff3e8; color:var(--orange); }
+  .col-popup-divider { height:1px; background:var(--border); margin:10px 0; }
+  .col-filter-label { font-size:12px; color:var(--muted); font-weight:600; margin-bottom:6px; }
+  .col-filter-select {
+    width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:7px;
+    font-size:13px; font-family:"DM Sans",sans-serif; margin-bottom:8px;
+    background:#fff; appearance:none;
+  }
+  .col-filter-input {
+    width:100%; padding:7px 10px; border:1.5px solid var(--orange); border-radius:7px;
+    font-size:13px; font-family:"DM Sans",sans-serif; margin-bottom:10px; outline:none;
+  }
+  .col-filter-input:focus { border-color:var(--navy); }
+  .col-popup-actions { display:flex; gap:8px; }
+  .col-popup-apply { flex:1; padding:8px; background:var(--orange); color:#fff; border:none; border-radius:7px; font-size:13px; font-weight:700; cursor:pointer; font-family:"DM Sans",sans-serif; }
+  .col-popup-apply:hover { background:#c94e22; }
+  .col-popup-cancel { padding:8px 12px; background:none; color:var(--muted); border:1px solid var(--border); border-radius:7px; font-size:13px; cursor:pointer; font-family:"DM Sans",sans-serif; }
+  .col-popup-clear { padding:8px 12px; background:none; color:var(--orange); border:none; border-radius:7px; font-size:13px; cursor:pointer; font-family:"DM Sans",sans-serif; font-weight:600; }
+  .col-popup-clear:hover { text-decoration:underline; }
+
   /* PRIORITY BADGE */
   .pri-badge {
     display: inline-flex; align-items: center; gap: 5px;
@@ -402,7 +445,12 @@ try {
   </div>
   <div class="table-wrap">
     <table><thead><tr>
-      <th>Client</th><th>Priority</th><th>Assigned</th><th>Personal</th><th>Business</th><th>Bookkeeping</th><th>Payroll</th><th>Last Updated</th><th>Actions</th>
+      <th><span class="th-wrap" onclick="openColPopup(event,'name')">Client <span class="th-icon active" id="thicon-name">⊞</span><span class="sort-indicator" id="sort-name"></span></span></th>
+      <th><span class="th-wrap" onclick="openColPopup(event,'priority')">Priority <span class="th-icon" id="thicon-priority">⊞</span><span class="sort-indicator" id="sort-priority"></span></span></th>
+      <th>Assigned</th>
+      <th>Personal</th><th>Business</th><th>Bookkeeping</th><th>Payroll</th>
+      <th><span class="th-wrap" onclick="openColPopup(event,'updated')">Last Updated <span class="th-icon" id="thicon-updated">⊞</span><span class="sort-indicator" id="sort-updated"></span></span></th>
+      <th>Actions</th>
     </tr></thead>
     <tbody id="clientsTable"></tbody></table>
   </div>
@@ -430,6 +478,30 @@ try {
 
 <!-- ═══ MODALS ═══ -->
 
+<!-- ═══ COLUMN FILTER POPUP ═══ -->
+<div class="col-popup" id="colPopup">
+  <div class="col-popup-title" id="colPopupTitle">Client Name</div>
+  <div class="col-sort-row">
+    <button class="col-sort-btn" id="sortAZ" onclick="applyColSort('asc')">⬆ Sort A → Z</button>
+    <button class="col-sort-btn" id="sortZA" onclick="applyColSort('desc')">⬇ Sort Z → A</button>
+  </div>
+  <div class="col-popup-divider"></div>
+  <div class="col-filter-label">Select a condition</div>
+  <select class="col-filter-select" id="colCondition">
+    <option value="contains">Contains</option>
+    <option value="equals">Equals</option>
+    <option value="starts">Starts with</option>
+    <option value="ends">Ends with</option>
+    <option value="not_contains">Does not contain</option>
+  </select>
+  <input class="col-filter-input" id="colFilterValue" placeholder="Add value..." oninput="liveColFilter()">
+  <div class="col-popup-actions">
+    <button class="col-popup-apply" onclick="applyColFilter()">Apply</button>
+    <button class="col-popup-cancel" onclick="closeColPopup()">Cancel</button>
+    <button class="col-popup-clear" onclick="clearColFilter()">Clear</button>
+  </div>
+</div>
+
 <!-- ADD/EDIT CLIENT -->
 <div class="modal-overlay" id="clientModal">
   <div class="modal">
@@ -446,7 +518,7 @@ try {
         <div class="fsec-title">Client Information</div>
         <div class="form-grid">
           <div class="form-group"><label>Client Name *</label><input type="text" id="f_name" placeholder="e.g. Rajesh Kumar"></div>
-          <div class="form-group"><label>Tax Year</label><input type="text" id="f_year" value="2025"></div>
+          <div class="form-group"><label>Tax Year</label><input type="text" id="f_year" value="2024-25"></div>
           <div class="form-group full">
             <label>Priority <span style="font-weight:400;color:var(--muted);text-transform:none;">(how urgent is this client?)</span></label>
             <div class="pri-selector">
@@ -892,6 +964,112 @@ function renderDashboardTable() {
     :'<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📂</div><div class="empty-text">No clients yet</div></div></td></tr>';
 }
 
+// ══════════════════════════════
+//  COLUMN SORT & FILTER
+// ══════════════════════════════
+let _colSort = { field:'', dir:'' };      // current sort state
+let _colFilter = { field:'', cond:'contains', value:'' };  // current col filter
+let _activePopupField = '';
+
+function openColPopup(e, field) {
+  e.stopPropagation();
+  const popup = document.getElementById('colPopup');
+  const titles = { name:'Client Name', priority:'Priority', updated:'Last Updated' };
+  _activePopupField = field;
+  document.getElementById('colPopupTitle').textContent = titles[field] || field;
+
+  // Restore current state
+  document.getElementById('colFilterValue').value = (_colFilter.field===field)?_colFilter.value:'';
+  document.getElementById('colCondition').value   = (_colFilter.field===field)?_colFilter.cond:'contains';
+  document.getElementById('sortAZ').classList.toggle('active', _colSort.field===field&&_colSort.dir==='asc');
+  document.getElementById('sortZA').classList.toggle('active', _colSort.field===field&&_colSort.dir==='desc');
+
+  // Position popup near the clicked header
+  const rect = e.currentTarget.getBoundingClientRect();
+  popup.style.top  = (rect.bottom + window.scrollY + 4) + 'px';
+  popup.style.left = Math.min(rect.left + window.scrollX, window.innerWidth - 260) + 'px';
+  popup.classList.add('open');
+
+  // Close when clicking outside
+  setTimeout(()=> document.addEventListener('click', _closePopupOutside, { once:true }), 0);
+}
+
+function _closePopupOutside(e) {
+  if(!document.getElementById('colPopup').contains(e.target)) closeColPopup();
+}
+
+function closeColPopup() {
+  document.getElementById('colPopup').classList.remove('open');
+}
+
+function applyColSort(dir) {
+  if(_colSort.field===_activePopupField && _colSort.dir===dir) {
+    _colSort = { field:'', dir:'' }; // toggle off
+  } else {
+    _colSort = { field:_activePopupField, dir };
+  }
+  updateSortIndicators();
+  document.getElementById('sortAZ').classList.toggle('active', _colSort.dir==='asc');
+  document.getElementById('sortZA').classList.toggle('active', _colSort.dir==='desc');
+  renderClients();
+}
+
+function applyColFilter() {
+  const val = document.getElementById('colFilterValue').value.trim();
+  const cond = document.getElementById('colCondition').value;
+  if(val) {
+    _colFilter = { field:_activePopupField, cond, value:val };
+  } else {
+    _colFilter = { field:'', cond:'contains', value:'' };
+  }
+  updateSortIndicators();
+  closeColPopup();
+  renderClients();
+}
+
+function liveColFilter() {
+  // Live preview as user types — apply immediately
+  const val = document.getElementById('colFilterValue').value.trim();
+  const cond = document.getElementById('colCondition').value;
+  _colFilter = val ? { field:_activePopupField, cond, value:val } : { field:'', cond:'contains', value:'' };
+  renderClients();
+}
+
+function clearColFilter() {
+  _colFilter = { field:'', cond:'contains', value:'' };
+  _colSort = { field:'', dir:'' };
+  document.getElementById('colFilterValue').value='';
+  document.getElementById('sortAZ').classList.remove('active');
+  document.getElementById('sortZA').classList.remove('active');
+  updateSortIndicators();
+  closeColPopup();
+  renderClients();
+}
+
+function updateSortIndicators() {
+  ['name','priority','updated'].forEach(f => {
+    const icon = document.getElementById('thicon-'+f);
+    const sort = document.getElementById('sort-'+f);
+    if(!icon||!sort) return;
+    const hasFilter = _colFilter.field===f && _colFilter.value;
+    const hasSort   = _colSort.field===f;
+    icon.classList.toggle('active', hasFilter||hasSort);
+    icon.textContent = hasFilter ? '🔍' : '⊞';
+    sort.textContent = hasSort ? (_colSort.dir==='asc'?'↑':'↓') : '';
+  });
+}
+
+function matchCondition(val, cond, input) {
+  const v = (val||'').toLowerCase();
+  const i = input.toLowerCase();
+  if(cond==='contains')     return v.includes(i);
+  if(cond==='equals')       return v===i;
+  if(cond==='starts')       return v.startsWith(i);
+  if(cond==='ends')         return v.endsWith(i);
+  if(cond==='not_contains') return !v.includes(i);
+  return true;
+}
+
 function renderClients() {
   const q=(document.getElementById('clientSearch')?.value||'').toLowerCase();
   const emp=document.getElementById('filterEmployee')?.value||'';
@@ -899,24 +1077,36 @@ function renderClients() {
   const st=document.getElementById('filterStatus')?.value||'';
   const pri=document.getElementById('filterPriority')?.value||'';
   let list=clients.filter(c=>{
-    // Search by name
     if(q&&!c.name.toLowerCase().includes(q)) return false;
-    // Filter by assigned employee
-    if(emp){
-      if(!c.assignedTo||!c.assignedTo.includes(emp)) return false;
-    }
-    // Filter by priority
+    if(emp){ if(!c.assignedTo||!c.assignedTo.includes(emp)) return false; }
     if(pri&&(c.priority||'')!==pri) return false;
-    // Filter by service
     if(svc&&c[svc]?.status==='na') return false;
-    // Filter by status
     if(st&&svc&&c[svc]?.status!==st) return false;
     if(st&&!svc&&overallStatus(c)!==st) return false;
+    // Column filter
+    if(_colFilter.field && _colFilter.value) {
+      const fieldVal = _colFilter.field==='name' ? c.name
+                     : _colFilter.field==='priority' ? (c.priority||'')
+                     : _colFilter.field==='updated' ? (c.updated||'')
+                     : '';
+      if(!matchCondition(fieldVal, _colFilter.cond, _colFilter.value)) return false;
+    }
     return true;
   });
-  // Sort: High first, then Medium, then Low, then None
-  const priOrder={high:0,medium:1,low:2,'':3};
-  list.sort((a,b)=>(priOrder[a.priority||'']||3)-(priOrder[b.priority||'']||3));
+  // Column sort (overrides default priority sort when active)
+  if(_colSort.field) {
+    list.sort((a,b)=>{
+      let va='', vb='';
+      if(_colSort.field==='name')     { va=a.name||''; vb=b.name||''; }
+      if(_colSort.field==='priority') { const o={high:0,medium:1,low:2,'':3}; va=o[a.priority||'']??3; vb=o[b.priority||'']??3; return _colSort.dir==='asc'?va-vb:vb-va; }
+      if(_colSort.field==='updated')  { va=a.updated||''; vb=b.updated||''; }
+      return _colSort.dir==='asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+    });
+  } else {
+    // Default: High priority first
+    const priOrder={high:0,medium:1,low:2,'':3};
+    list.sort((a,b)=>(priOrder[a.priority||'']||3)-(priOrder[b.priority||'']||3));
+  }
 
   // Show count info when filtering
   const filterInfo = emp ? `<div style="padding:8px 16px;font-size:12px;color:var(--muted);background:var(--cream);border-bottom:1px solid var(--border);">

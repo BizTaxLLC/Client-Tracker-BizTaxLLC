@@ -849,6 +849,11 @@ function renderClients() {
   const st=document.getElementById('filterStatus')?.value||'';
   let list=clients.filter(c=>{
     if(q&&!c.name.toLowerCase().includes(q)) return false;
+    // Filter by assigned employee — checks the assignedTo array
+    if(emp){
+      const assigned=c.assignedTo||['Sai','Teja','Adithya'];
+      if(!assigned.includes(emp)) return false;
+    }
     if(svc&&c[svc]?.status==='na') return false;
     if(st&&svc&&c[svc]?.status!==st) return false;
     if(st&&!svc&&overallStatus(c)!==st) return false;

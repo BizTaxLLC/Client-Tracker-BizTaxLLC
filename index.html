@@ -237,6 +237,18 @@
   .banner-delete { background:#fdecea; border:1.5px solid #e74c3c; color:#7b1a13; }
   .banner-save   { background:#e0f5ea; border:1.5px solid #27ae60; color:#145a30; }
   .banner-update { background:#ddeeff; border:1.5px solid #2980b9; color:#1a3a6e; }
+  /* ASSIGN CHECKBOXES */
+  .assign-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+  .assign-chip { display:flex; align-items:center; gap:6px; padding:7px 14px; border-radius:8px;
+    border:2px solid var(--border); cursor:pointer; font-size:13px; font-weight:600;
+    font-family:"DM Sans",sans-serif; background:var(--white); transition:all 0.18s; user-select:none; }
+  .assign-chip:hover { border-color:var(--orange); }
+  .assign-chip.selected-Sai    { background:#ddeeff; border-color:#1a5276; color:#1a3a6e; }
+  .assign-chip.selected-Teja   { background:#fef0e0; border-color:#c87941; color:#7a3a00; }
+  .assign-chip.selected-Adithya{ background:#f0e8fb; border-color:#9b59b6; color:#5a1a80; }
+  .assign-chip input[type=checkbox] { width:15px; height:15px; accent-color:var(--orange); cursor:pointer; }
+  .assign-error { color:#c0392b; font-size:12px; margin-top:4px; display:none; }
+
   @media(max-width:768px) {
     .view { padding: 18px 14px; }
     .header { padding: 12px 14px; }
@@ -401,6 +413,21 @@ try {
         <div class="form-grid">
           <div class="form-group"><label>Client Name *</label><input type="text" id="f_name" placeholder="e.g. Rajesh Kumar"></div>
           <div class="form-group"><label>Tax Year</label><input type="text" id="f_year" value="2024-25"></div>
+          <div class="form-group full">
+            <label>Assign To * <span style="font-weight:400;color:var(--muted);text-transform:none;">(select who can see this client)</span></label>
+            <div class="assign-row">
+              <label class="assign-chip" id="chip-Sai" onclick="toggleChip('Sai')">
+                <input type="checkbox" id="assign-Sai" value="Sai"> Sai — Personal Tax
+              </label>
+              <label class="assign-chip" id="chip-Teja" onclick="toggleChip('Teja')">
+                <input type="checkbox" id="assign-Teja" value="Teja"> Teja — Business Tax
+              </label>
+              <label class="assign-chip" id="chip-Adithya" onclick="toggleChip('Adithya')">
+                <input type="checkbox" id="assign-Adithya" value="Adithya"> Adithya — Bookkeeping & Payroll
+              </label>
+            </div>
+            <div class="assign-error" id="assignError">Please assign to at least one employee.</div>
+          </div>
           <div class="form-group full"><label>Notes</label><textarea id="f_notes" placeholder="Any notes about this client..."></textarea></div>
         </div>
       </div>
@@ -794,9 +821,10 @@ function renderStats() {
 
 function tRow(c, actions=false) {
   const pct=progPct(c);
+  const assigned=c.assignedTo||['Sai','Teja','Adithya'];
   return `<tr onclick="openDetail('${c.id}')">
     <td><div class="cn">${c.name}</div><div class="ct">${c.year}</div></td>
-    <td>${empTag('Sai')}&nbsp;${empTag('Teja')}&nbsp;${empTag('Adithya')}</td>
+    <td>${assigned.map(n=>empTag(n)).join(' ')}</td>
     <td>${pill(c.personal?.status)}</td>
     <td>${pill(c.business?.status)}</td>
     <td>${pill(c.bookkeeping?.status)}</td>
@@ -833,8 +861,9 @@ function renderClients() {
 function renderEmpPortal() {
   const base=window.location.href.split('#')[0];
   document.getElementById('empPortalGrid').innerHTML=EMPLOYEES.map(e=>{
-    const mine=clients.length;
+    const mine=clients.filter(c=>!c.assignedTo||c.assignedTo.includes(e.name)).length;
     const done=clients.filter(c=>{
+      if(c.assignedTo&&!c.assignedTo.includes(e.name)) return false;
       const svcForEmp=SERVICES.filter(s=>s.emp===e.name);
       return svcForEmp.length&&svcForEmp.every(s=>c[s.key]?.status==='completed'||c[s.key]?.status==='na');
     }).length;
@@ -865,7 +894,8 @@ function openDetail(id) {
   const c=clients.find(x=>x.id===id); if(!c) return;
   detailClientId=id;
   document.getElementById('detailName').textContent=c.name;
-  document.getElementById('detailSub').textContent=`Tax Year ${c.year} · Last updated ${fmtDate(c.updated)}`;
+  const asgn=(c.assignedTo||['Sai','Teja','Adithya']).join(', ');
+  document.getElementById('detailSub').textContent=`Tax Year ${c.year} · Assigned to ${asgn} · Last updated ${fmtDate(c.updated)}`;
   
   const tabs=SERVICES.map((s,i)=>`<button class="detail-tab ${i===0?'active':''}" onclick="switchDetailTab('${s.key}',this)">${s.icon} ${s.label}</button>`).join('');
   const panels=SERVICES.map((s,i)=>{
@@ -925,12 +955,36 @@ async function doDelete() {
 const SKEYS=['p','b','k','pr'];
 const SMAP={p:'personal',b:'business',k:'bookkeeping',pr:'payroll'};
 
+function toggleChip(name) {
+  const cb = document.getElementById('assign-'+name);
+  const chip = document.getElementById('chip-'+name);
+  // Timeout so checkbox state updates first
+  setTimeout(()=>{
+    if(cb.checked) chip.classList.add('selected-'+name);
+    else chip.classList.remove('selected-'+name);
+  },0);
+}
+function getAssigned() {
+  return ['Sai','Teja','Adithya'].filter(n=>document.getElementById('assign-'+n)?.checked);
+}
+function setAssigned(names=[]) {
+  ['Sai','Teja','Adithya'].forEach(n=>{
+    const cb=document.getElementById('assign-'+n);
+    const chip=document.getElementById('chip-'+n);
+    if(!cb||!chip) return;
+    cb.checked = names.includes(n);
+    if(cb.checked) chip.classList.add('selected-'+n);
+    else chip.classList.remove('selected-'+n);
+  });
+}
 function openAddClient() {
   editingId=null;
   document.getElementById('clientModalTitle').textContent='Add New Client';
   document.getElementById('f_name').value='';
   document.getElementById('f_year').value='2024-25';
   document.getElementById('f_notes').value='';
+  document.getElementById('assignError').style.display='none';
+  setAssigned([]);
   SKEYS.forEach(k=>{
     document.getElementById(`f_${k}_status`).value='not-started';
     document.getElementById(`f_${k}_docs`).value='Pending';
@@ -945,7 +999,10 @@ function openEditClient(id) {
   document.getElementById('clientModalTitle').textContent='Edit Client';
   document.getElementById('f_name').value=c.name;
   document.getElementById('f_year').value=c.year;
-  document.getElementById('f_notes').value=c.notes||'';  SKEYS.forEach(k=>{
+  document.getElementById('f_notes').value=c.notes||'';
+  document.getElementById('assignError').style.display='none';
+  setAssigned(c.assignedTo||['Sai','Teja','Adithya']);
+  SKEYS.forEach(k=>{
     const svc=SMAP[k]; const d=c[svc]||{};
     document.getElementById(`f_${k}_status`).value=d.status||'not-started';
     document.getElementById(`f_${k}_docs`).value=d.docs||'Pending';
@@ -957,9 +1014,17 @@ function openEditClient(id) {
 async function saveClient() {
   const name=document.getElementById('f_name').value.trim();
   if(!name){showToast('Please enter a client name');return;}
+  const assigned=getAssigned();
+  if(!assigned.length){
+    document.getElementById('assignError').style.display='block';
+    showToast('Please assign to at least one employee');
+    return;
+  }
+  document.getElementById('assignError').style.display='none';
   const data={
     name, year:document.getElementById('f_year').value,
     notes:document.getElementById('f_notes').value,
+    assignedTo: assigned,
     updated:new Date().toISOString().split('T')[0],
   };
   SKEYS.forEach(k=>{
@@ -997,13 +1062,17 @@ function getEmpServices(empName) {
 
 function renderEmpClients(empName) {
   const empSvcs=getEmpServices(empName);
-  // Only show clients that exist in current storage (respects deletes)
   const container=document.getElementById('empClientList');
-  if(!clients.length){
-    container.innerHTML='<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-text">No clients yet</div></div>';
+  // Only show clients assigned to this employee (or all if assignedTo not set)
+  const myClients=clients.filter(c=>{
+    if(!c.assignedTo||!c.assignedTo.length) return true; // legacy clients visible to all
+    return c.assignedTo.includes(empName);
+  });
+  if(!myClients.length){
+    container.innerHTML='<div class="empty-state"><div class="empty-icon">📂</div><div class="empty-text">No clients assigned to you yet</div><div class="empty-sub">Vijay will assign clients to you</div></div>';
     return;
   }
-  container.innerHTML=clients.map(c=>{
+  container.innerHTML=myClients.map(c=>{
     const svcTabs=empSvcs.map((s,i)=>`<button class="emp-svc-tab ${i===0?'active':''}" onclick="switchEmpTab('${c.id}','${s.key}',this)">${s.icon} ${s.label}</button>`).join('');
     const svcPanels=empSvcs.map((s,i)=>{
       const d=c[s.key]||{};
